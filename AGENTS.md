@@ -6,6 +6,8 @@ This document provides guidance for AI agents working on this codebase.
 
 Astro-based ADHD coaching website with a hybrid architecture. The main site is a static site deployed on Cloudflare Pages, with a separate Cloudflare Worker handling form submissions.
 
+Secrets: [`docs/secrets.md`](./docs/secrets.md) — `.dev.vars.tpl` holds 1Password `op://scratch-dev/www-cindy-coaching/*` refs for the Cosmic build keys; `pnpm run secrets:check` runs inside `pnpm run build`, and local builds must use `op run --env-file=.dev.vars.tpl -- pnpm build`. CI/Pages must set the same keys as build environment variables. There is no root `.env`.
+
 ## Build Commands
 
 ```bash
@@ -142,9 +144,11 @@ src/
 
 ### Environment Variables
 
-- Create `.env` from `.env.example`
-- Never commit `.env` to version control
-- Required: `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`
+- Do not create a root `.env`; values come from `scratch-dev/www-cindy-coaching` in 1Password via `.dev.vars.tpl`
+- Run local builds and dev with `op run --env-file=.dev.vars.tpl -- pnpm build` (or `pnpm dev`); in headless sessions add `--no-masking`
+- CI/Pages must set `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, and `COSMIC_WRITE_KEY` as build environment variables with the same values as the vault
+- Never commit secret values; `pnpm run secrets:check` rejects plaintext in `.dev.vars.tpl`
+- Required: `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, `COSMIC_WRITE_KEY`
 
 ### Working with Git
 

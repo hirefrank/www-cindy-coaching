@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, test } from 'bun:test'
+import { parseResolvedVars, parseTemplate } from './template'
+
+const REF = 'op://scratch-dev/www-cindy-coaching'
+
+describe('parseTemplate', () => {
+  test('assigns keys to the target above them', () => {
+    const parsed = parseTemplate(
+      [
+        '# @target operator,worker',
+        `SHARED_KEY=${REF}/SHARED_KEY`,
+        '# @target operator',
+        `COSMIC_READ_KEY=${REF}/COSMIC_READ_KEY`,
+      ].join('\n'),
+    )
+    expect(parsed.byTarget.operator).toEqual(['SHARED_KEY', 'COSMIC_READ_KEY'])
+    expect(parsed.byTarget.worker).toEqual(['SHARED_KEY'])
+    expect(parsed.keys[1]?.targets).toEqual(['operator'])
+  })
+
+  test('rejects a plain value', () => {
+    expect(() => parseTemplate(['# @target operator', 'COSMIC_READ_KEY=plain-value'].join('\n'))).toThrow(
+      /op:\/\/ reference/,
+    )
+  })
+
+  test('rejects a key with no target', () => {
+    expect(() => parseTemplate(`COSMIC_READ_KEY=${REF}/COSMIC_READ_KEY`)).toThrow(/no "# @target"/)
+  })
+
+  test('rejects duplicate keys', () => {
+    expect(() =>
+      parseTemplate(
+        ['# @target operator', `COSMIC_READ_KEY=${REF}/COSMIC_READ_KEY`, `COSMIC_READ_KEY=${REF}/COSMIC_READ_KEY`].join('\n'),
+      ),
+    ).toThrow(/more than once/)
+  })
+
+  test('rejects an unknown target', () => {
+    expect(() =>
+      parseTemplate(['# @target browser', `COSMIC_READ_KEY=${REF}/COSMIC_READ_KEY`].join('\n')),
+    ).toThrow(/unknown target/)
+  })
+
+  test('rejects an empty template', () => {
+    expect(() => parseTemplate('# nothing here\n')).toThrow(/lists no keys/)
+  })
+})
+
+describe('parseResolvedVars', () => {
+  test('reads injected values and keeps comments out', () => {
+    const values = parseResolvedVars(['# @target operator', 'COSMIC_READ_KEY=abc123', ''].join('\n'))
+    expect(values.get('COSMIC_READ_KEY')).toBe('abc123')
+    expect(values.size).toBe(1)
+  })
+
+  test('keeps values containing =', () => {
+    const values = parseResolvedVars('COSMIC_READ_KEY=abc=def')
+    expect(values.get('COSMIC_READ_KEY')).toBe('abc=def')
+  })
+})
+
+describe('committed template', () => {
+  test('keeps all build-time keys on the operator target', () => {
+    const root = join(import.meta.dir, '..', '..')
+    const tpl = parseTemplate(readFileSync(join(root, '.dev.vars.tpl'), 'utf8'))
+    expect([...tpl.keys.map((key) => key.name)].sort()).toEqual([
+      'COSMIC_BUCKET_SLUG',
+      'COSMIC_READ_KEY',
+      'COSMIC_WRITE_KEY',
+    ])
+    expect(tpl.byTarget.worker).toEqual([])
+    expect(tpl.byTarget.operator.length).toBe(3)
+  })
+})

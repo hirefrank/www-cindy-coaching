@@ -1,0 +1,106 @@
+/**
+ * Parser for `.dev.vars.tpl`.
+ *
+ * The template is committed, so every value must be an `op://` reference. A
+ * plain value is treated as a leak and fails the parse.
+ */
+
+export type SecretTarget = 'operator' | 'worker'
+
+export interface TemplateKey {
+  name: string
+  targets: SecretTarget[]
+  ref: string
+  line: number
+}
+
+export interface ParsedTemplate {
+  keys: TemplateKey[]
+  byTarget: Record<SecretTarget, string[]>
+}
+
+export const SECRET_TARGETS: SecretTarget[] = ['operator', 'worker']
+
+const TARGET_MARKER = /^#\s*@target\s+(.+?)\s*$/
+const KEY_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/
+const OP_REF = /^op:\/\/[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/
+
+export function parseTemplate(text: string): ParsedTemplate {
+  const keys: TemplateKey[] = []
+  const seen = new Set<string>()
+  let targets: SecretTarget[] | null = null
+
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i] ?? ''
+    const line = i + 1
+    const trimmed = raw.trim()
+    if (trimmed === '') continue
+
+    const marker = TARGET_MARKER.exec(trimmed)
+    if (marker) {
+      targets = parseTargets(marker[1] ?? '', line)
+      continue
+    }
+    if (trimmed.startsWith('#')) continue
+
+    const match = KEY_LINE.exec(raw)
+    if (!match) {
+      throw new Error(`.dev.vars.tpl line ${line}: expected KEY=op://...`)
+    }
+    const name = match[1] ?? ''
+    const ref = match[2] ?? ''
+    if (!targets) {
+      throw new Error(`.dev.vars.tpl line ${line}: ${name} has no "# @target" above it`)
+    }
+    if (seen.has(name)) {
+      throw new Error(`.dev.vars.tpl line ${line}: ${name} is listed more than once`)
+    }
+    if (!OP_REF.test(ref)) {
+      throw new Error(
+        `.dev.vars.tpl line ${line}: ${name} must be an op:// reference, not a value`,
+      )
+    }
+    seen.add(name)
+    keys.push({ name, targets, ref, line })
+  }
+
+  if (keys.length === 0) throw new Error('.dev.vars.tpl lists no keys.')
+
+  const byTarget: Record<SecretTarget, string[]> = { operator: [], worker: [] }
+  for (const key of keys) {
+    for (const target of key.targets) byTarget[target].push(key.name)
+  }
+  return { keys, byTarget }
+}
+
+function parseTargets(raw: string, line: number): SecretTarget[] {
+  const parts = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length === 0) throw new Error(`.dev.vars.tpl line ${line}: "# @target" lists nothing`)
+  const targets: SecretTarget[] = []
+  for (const part of parts) {
+    if (!SECRET_TARGETS.includes(part as SecretTarget)) {
+      throw new Error(
+        `.dev.vars.tpl line ${line}: unknown target "${part}" (use ${SECRET_TARGETS.join(', ')})`,
+      )
+    }
+    if (!targets.includes(part as SecretTarget)) targets.push(part as SecretTarget)
+  }
+  return targets
+}
+
+/** Values resolved by `op inject`, keyed by variable name. */
+export function parseResolvedVars(text: string): Map<string, string> {
+  const values = new Map<string, string>()
+  for (const raw of text.split('\n')) {
+    const trimmed = raw.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const match = KEY_LINE.exec(raw)
+    if (!match) continue
+    values.set(match[1] ?? '', match[2] ?? '')
+  }
+  return values
+}
