@@ -19,15 +19,34 @@ const ITEM = 'www-cindy-coaching'
 const VAULT = 'scratch-dev'
 
 const argv = process.argv.slice(2)
-const dryRun = argv.includes('--dry-run')
+const usage = 'usage: bun run secrets:seed [--dry-run] [--from <file>]'
+let dryRun = false
 const sources: string[] = []
 for (let i = 0; i < argv.length; i += 1) {
-  if (argv[i] === '--from') {
+  const arg = argv[i]
+  if (arg === '--dry-run') {
+    dryRun = true
+    continue
+  }
+  if (arg === '--from') {
     const next = argv[i + 1]
-    if (!next) throw new Error('--from needs a path')
+    if (!next || next.startsWith('-')) {
+      console.error('--from needs a file path')
+      console.error(usage)
+      process.exit(1)
+    }
     sources.push(next)
     i += 1
+    continue
   }
+  if (arg.startsWith('-')) {
+    console.error(`unknown flag "${arg}"`)
+    console.error(usage)
+    process.exit(1)
+  }
+  console.error(`unexpected argument "${arg}"`)
+  console.error(usage)
+  process.exit(1)
 }
 if (sources.length === 0) {
   sources.push(join(root, '.env'))
@@ -89,12 +108,27 @@ if (dryRun) {
   process.exit(0)
 }
 
-const exists = Bun.spawnSync(['op', 'item', 'get', ITEM, '--vault', VAULT, '--format', 'json'], {
+const list = Bun.spawnSync(['op', 'item', 'list', '--vault', VAULT, '--format', 'json'], {
   stdout: 'pipe',
   stderr: 'pipe',
 })
-const command = exists.exitCode === 0
-  ? ['op', 'item', 'edit', ITEM, '--vault', VAULT, ...fields]
+if (list.exitCode !== 0) {
+  console.error(`secrets: op item list failed\n${new TextDecoder().decode(list.stderr).trim()}`)
+  process.exit(1)
+}
+
+const items = JSON.parse(new TextDecoder().decode(list.stdout)) as { id: string; title: string }[]
+const matches = items.filter((item) => item.title === ITEM)
+if (matches.length > 1) {
+  console.error(
+    `secrets: multiple items titled "${ITEM}" found in ${VAULT}; remove duplicates before seeding`,
+  )
+  process.exit(1)
+}
+
+const existing = matches[0]
+const command = existing
+  ? ['op', 'item', 'edit', existing.id, '--vault', VAULT, ...fields]
   : ['op', 'item', 'create', '--vault', VAULT, '--category', 'API Credential', '--title', ITEM, ...fields]
 
 const result = Bun.spawnSync(command, { stdout: 'pipe', stderr: 'pipe' })
@@ -102,7 +136,7 @@ if (result.exitCode !== 0) {
   console.error(`secrets: op failed\n${new TextDecoder().decode(result.stderr).trim()}`)
   process.exit(1)
 }
-console.log(`secrets: ${exists.exitCode === 0 ? 'updated' : 'created'} ${VAULT}/${ITEM}`)
+console.log(`secrets: ${existing ? 'updated' : 'created'} ${VAULT}/${ITEM}`)
 console.log('secrets: commit .dev.vars.tpl if the key list changed')
 
 function parseVarsFile(text: string): Map<string, string> {

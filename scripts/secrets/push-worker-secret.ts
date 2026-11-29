@@ -27,14 +27,32 @@ const WORKERS: Record<
 }
 
 const argv = process.argv.slice(2)
-const dryRun = argv.includes('--dry-run')
-const [name, workerKey] = argv.filter((arg) => !arg.startsWith('--'))
+let dryRun = false
+const positional: string[] = []
+for (const arg of argv) {
+  if (arg === '--dry-run') {
+    dryRun = true
+    continue
+  }
+  if (arg.startsWith('-')) {
+    console.error(`unknown flag "${arg}"`)
+    console.error('usage: bun run secrets:push <KEY> website|contact-form [--dry-run]')
+    process.exit(1)
+  }
+  positional.push(arg)
+}
+
+if (positional.length !== 2) {
+  console.error('usage: bun run secrets:push <KEY> website|contact-form [--dry-run]')
+  process.exit(1)
+}
+const [name, workerKey] = positional
 
 if (!name || !workerKey) {
   console.error('usage: bun run secrets:push <KEY> website|contact-form [--dry-run]')
   process.exit(1)
 }
-if (!(workerKey in WORKERS)) {
+if (!Object.hasOwn(WORKERS, workerKey)) {
   console.error(`unknown worker "${workerKey}" (use website, contact-form)`)
   process.exit(1)
 }

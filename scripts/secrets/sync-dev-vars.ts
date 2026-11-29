@@ -12,7 +12,12 @@
  */
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseResolvedVars, parseTemplate, type SecretTarget } from './template'
+import {
+  assertSingleLineInjection,
+  parseResolvedVars,
+  parseTemplate,
+  type SecretTarget,
+} from './template'
 
 const root = join(import.meta.dir, '..', '..')
 const tplPath = join(root, '.dev.vars.tpl')
@@ -21,11 +26,22 @@ const TARGET_FILES: { target: Exclude<SecretTarget, 'operator'>; path: string }[
   { target: 'worker', path: join(root, '.dev.vars') },
 ]
 
-const args = new Set(process.argv.slice(2))
+const usage = 'usage: bun run secrets:dev [--check] [--dry-run] [--allow-empty]'
+const KNOWN_FLAGS = new Set(['--check', '--dry-run', '--allow-empty'])
+const args = new Set<string>()
+for (const arg of process.argv.slice(2)) {
+  if (!KNOWN_FLAGS.has(arg)) {
+    console.error(arg.startsWith('-') ? `unknown flag "${arg}"` : `unexpected argument "${arg}"`)
+    console.error(usage)
+    process.exit(1)
+  }
+  args.add(arg)
+}
 const checkOnly = args.has('--check')
 const dryRun = args.has('--dry-run')
 
-const tpl = parseTemplate(readFileSync(tplPath, 'utf8'))
+const tplText = readFileSync(tplPath, 'utf8')
+const tpl = parseTemplate(tplText)
 
 if (checkOnly) {
   console.log(
@@ -59,7 +75,16 @@ if (injected.exitCode !== 0) {
   process.exit(1)
 }
 
-const values = parseResolvedVars(new TextDecoder().decode(injected.stdout))
+const injectedText = new TextDecoder().decode(injected.stdout)
+try {
+  assertSingleLineInjection(tplText, injectedText, tpl)
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(`secrets: ${message}`)
+  process.exit(1)
+}
+
+const values = parseResolvedVars(injectedText)
 
 const missing = tpl.byTarget.worker.filter((name) => !values.has(name))
 if (missing.length > 0) {
@@ -72,14 +97,6 @@ if (blank.length > 0 && !args.has('--allow-empty')) {
   console.error(
     `secrets: blank in 1Password: ${blank.join(', ')}\n` +
       'Fill them in the www-cindy-coaching item, or pass --allow-empty for a partial local setup.',
-  )
-  process.exit(1)
-}
-
-const multiline = tpl.byTarget.worker.filter((name) => (values.get(name) ?? '').includes('\n'))
-if (multiline.length > 0) {
-  console.error(
-    `secrets: ${multiline.map((name) => name).join(', ')} contain a newline; .dev.vars cannot hold that`,
   )
   process.exit(1)
 }

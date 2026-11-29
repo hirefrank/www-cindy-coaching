@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
-import { parseResolvedVars, parseTemplate } from './template'
+import { assertSingleLineInjection, parseResolvedVars, parseTemplate } from './template'
 
 const REF = 'op://scratch-dev/www-cindy-coaching'
 
@@ -73,5 +73,30 @@ describe('committed template', () => {
     ])
     expect(tpl.byTarget.worker).toEqual([])
     expect(tpl.byTarget.operator.length).toBe(3)
+  })
+})
+
+describe('assertSingleLineInjection', () => {
+  test('accepts 1-to-1 aligned single-line output', () => {
+    const tplText = ['# @target worker', `OPERATOR_API_KEY=${REF}/OPERATOR_API_KEY`, ''].join('\n')
+    const tpl = parseTemplate(tplText)
+    const injected = ['# @target worker', 'OPERATOR_API_KEY=abc123', ''].join('\n')
+    expect(() => assertSingleLineInjection(tplText, injected, tpl)).not.toThrow()
+  })
+
+  test('rejects multiline secret expansion', () => {
+    const tplText = [
+      '# @target worker',
+      `FIRST_KEY=${REF}/FIRST_KEY`,
+      `SECOND_KEY=${REF}/SECOND_KEY`,
+    ].join('\n')
+    const tpl = parseTemplate(tplText)
+    const injected = [
+      '# @target worker',
+      'FIRST_KEY=line1',
+      'SECOND_KEY=injected',
+      'SECOND_KEY=real',
+    ].join('\n')
+    expect(() => assertSingleLineInjection(tplText, injected, tpl)).toThrow(/4 lines, expected 3/)
   })
 })

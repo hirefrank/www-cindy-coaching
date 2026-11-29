@@ -104,3 +104,45 @@ export function parseResolvedVars(text: string): Map<string, string> {
   }
   return values
 }
+
+/**
+ * Verify `op inject` output aligns 1-to-1 with `.dev.vars.tpl` lines so a
+ * multiline secret cannot be silently truncated or inject extra `KEY=VALUE` lines.
+ */
+export function assertSingleLineInjection(
+  tplText: string,
+  injectedText: string,
+  tpl: ParsedTemplate,
+): void {
+  if (!tplText.includes('\r') && injectedText.includes('\r')) {
+    throw new Error(
+      'op inject output contains a carriage return; .dev.vars cannot hold multiline values',
+    )
+  }
+  const tplLines = tplText.split('\n')
+  const injectedLines = injectedText.split('\n')
+  if (injectedLines.length !== tplLines.length) {
+    throw new Error(
+      `op inject output has ${injectedLines.length} lines, expected ${tplLines.length} ` +
+        '(a secret likely contains a newline; .dev.vars cannot hold multiline values)',
+    )
+  }
+
+  const keyByLine = new Map(tpl.keys.map((key) => [key.line, key.name]))
+  for (let i = 0; i < tplLines.length; i += 1) {
+    const keyName = keyByLine.get(i + 1)
+    const injectedLine = injectedLines[i] ?? ''
+    if (keyName) {
+      if (!injectedLine.startsWith(`${keyName}=`)) {
+        throw new Error(
+          `op inject output diverged at line ${i + 1} (expected ${keyName}=...); ` +
+            '.dev.vars cannot hold multiline values',
+        )
+      }
+    } else if (injectedLine !== (tplLines[i] ?? '')) {
+      throw new Error(
+        `op inject output diverged at line ${i + 1}; .dev.vars cannot hold multiline values`,
+      )
+    }
+  }
+}
