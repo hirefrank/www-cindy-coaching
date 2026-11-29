@@ -68,12 +68,13 @@ The seed helper defaults to the legacy `.env`; after a fresh clone there is no
 briefly visible in the local process list. Run it on your laptop, not on a
 shared host.
 
-`bun run secrets:check` validates the committed template without 1Password and
-runs as the first step of `pnpm run build`, so a plaintext value cannot be
-committed into `.dev.vars.tpl` unnoticed. `bun test ./scripts/secrets` covers
-the parser and the committed template. The helpers use Bun-only globals, so
-`tsconfig.json` excludes `scripts/` from Astro's typecheck; the Bun tests are
-their coverage.
+`bun run secrets:check` validates the committed template without 1Password.
+Run it locally before committing so a plaintext value does not land in
+`.dev.vars.tpl`. It is deliberately not part of `pnpm run build`: Cloudflare
+Pages builds do not have Bun, and adding it there broke the hosted build.
+`bun test ./scripts/secrets` covers the parser and the committed template. The
+helpers use Bun-only globals, so `tsconfig.json` excludes `scripts/` from
+Astro's typecheck; the Bun tests are their coverage.
 
 ## Daily use
 

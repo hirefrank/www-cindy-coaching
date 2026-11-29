@@ -10,7 +10,7 @@
     "secrets:seed": "bun run scripts/secrets/seed-op.ts",
     "secrets:push": "bun run scripts/secrets/push-worker-secret.ts",
     "test": "bun test ./scripts/secrets",
-    "build": "pnpm run secrets:check && astro check && astro build",
+    "build": "astro check && astro build",
     "preview": "astro preview",
     "astro": "astro",
     "deploy": "pnpm run build && wrangler deploy",
