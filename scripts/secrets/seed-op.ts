@@ -3,12 +3,14 @@
  *
  *   bun run secrets:seed --dry-run
  *   bun run secrets:seed
+ *   bun run secrets:seed --overwrite
  *   bun run secrets:seed --from path/to/other.vars
  *
  * Use this to rebuild the item on a new machine or after a vault rebuild. Blank
  * placeholders are skipped, so a key that was never filled in locally is
  * reported, not seeded as an empty string. Values are passed as `[password]`
- * fields. Key names are printed; values never are.
+ * fields. Fields already filled in 1Password are left alone unless `--overwrite`
+ * is passed. Key names are printed; values never are.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -19,13 +21,18 @@ const ITEM = 'www-cindy-coaching'
 const VAULT = 'scratch-dev'
 
 const argv = process.argv.slice(2)
-const usage = 'usage: bun run secrets:seed [--dry-run] [--from <file>]'
+const usage = 'usage: bun run secrets:seed [--dry-run] [--overwrite] [--from <file>]'
 let dryRun = false
+let overwrite = false
 const sources: string[] = []
 for (let i = 0; i < argv.length; i += 1) {
   const arg = argv[i]
   if (arg === '--dry-run') {
     dryRun = true
+    continue
+  }
+  if (arg === '--overwrite') {
+    overwrite = true
     continue
   }
   if (arg === '--from') {
@@ -58,6 +65,7 @@ const tplNames = new Set(tpl.keys.map((key) => key.name))
 const collected = new Map<string, string>()
 const conflicts: string[] = []
 const empty = new Set<string>()
+const opRefs = new Set<string>()
 for (const source of sources) {
   const path = resolve(source)
   if (!existsSync(path)) {
@@ -69,9 +77,17 @@ for (const source of sources) {
       empty.add(name)
       continue
     }
+    if (value.startsWith('op://')) {
+      opRefs.add(name)
+      continue
+    }
     if (collected.has(name) && collected.get(name) !== value) conflicts.push(name)
     if (!collected.has(name)) collected.set(name, value)
   }
+}
+
+if (opRefs.size > 0) {
+  console.log(`secrets: op:// references, not values (skipped): ${[...opRefs].sort().join(', ')}`)
 }
 
 if (collected.size === 0) {
@@ -82,7 +98,7 @@ if (collected.size === 0) {
 }
 
 const unknown = [...collected.keys()].filter((name) => !tplNames.has(name))
-const absent = [...tplNames].filter((name) => !collected.has(name) && !empty.has(name))
+const absent = [...tplNames].filter((name) => !collected.has(name) && !empty.has(name) && !opRefs.has(name))
 
 console.log(`secrets: ${collected.size} values from ${sources.length} file(s)`)
 if (conflicts.length > 0) {
@@ -99,12 +115,10 @@ if (absent.length > 0) {
   console.log(`secrets: in .dev.vars.tpl but in no local file: ${absent.join(', ')}`)
 }
 
-const fields = [...collected.entries()]
-  .filter(([name]) => tplNames.has(name))
-  .map(([name, value]) => `${name}[password]=${value}`)
+const candidates = [...collected.entries()].filter(([name]) => tplNames.has(name))
 
 if (dryRun) {
-  console.log(`secrets: would write ${fields.length} fields to ${VAULT}/${ITEM}`)
+  console.log(`secrets: would write up to ${candidates.length} fields to ${VAULT}/${ITEM}`)
   process.exit(0)
 }
 
@@ -127,6 +141,36 @@ if (matches.length > 1) {
 }
 
 const existing = matches[0]
+const filled = new Set<string>()
+if (existing && !overwrite) {
+  const get = Bun.spawnSync(['op', 'item', 'get', existing.id, '--vault', VAULT, '--format', 'json'], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  if (get.exitCode !== 0) {
+    console.error(`secrets: op item get failed\n${new TextDecoder().decode(get.stderr).trim()}`)
+    process.exit(1)
+  }
+  const item = JSON.parse(new TextDecoder().decode(get.stdout)) as {
+    fields?: { label?: string; value?: string }[]
+  }
+  for (const field of item.fields ?? []) {
+    if (field.label && typeof field.value === 'string' && field.value.trim() !== '') filled.add(field.label)
+  }
+}
+
+const skipped = candidates.filter(([name]) => filled.has(name)).map(([name]) => name)
+if (skipped.length > 0) {
+  console.log(`secrets: already filled in ${VAULT}/${ITEM}, kept (pass --overwrite to replace): ${skipped.join(', ')}`)
+}
+const fields = candidates
+  .filter(([name]) => !filled.has(name))
+  .map(([name, value]) => `${name}[password]=${value}`)
+if (fields.length === 0) {
+  console.log(`secrets: nothing to write to ${VAULT}/${ITEM}`)
+  process.exit(0)
+}
+
 const command = existing
   ? ['op', 'item', 'edit', existing.id, '--vault', VAULT, ...fields]
   : ['op', 'item', 'create', '--vault', VAULT, '--category', 'API Credential', '--title', ITEM, ...fields]
@@ -156,5 +200,6 @@ function parseVarsFile(text: string): Map<string, string> {
 function unquote(value: string): string {
   if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1)
   if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1)
+  if (value.length >= 2 && value.startsWith('`') && value.endsWith('`')) return value.slice(1, -1)
   return value
 }

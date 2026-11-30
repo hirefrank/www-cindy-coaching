@@ -59,8 +59,9 @@ The item already exists. To rebuild it on a new machine or after a vault
 rebuild, point the seed helper at a file that holds real values:
 
 ```bash
-bun run secrets:seed --dry-run              # key names only
-bun run secrets:seed --from path/to/values  # creates or edits scratch-dev/www-cindy-coaching
+bun run secrets:seed --dry-run                         # key names only
+bun run secrets:seed --from path/to/values             # creates scratch-dev/www-cindy-coaching, or adds missing fields
+bun run secrets:seed --from path/to/values --overwrite # also replaces fields already filled in 1Password
 ```
 
 The seed helper defaults to the legacy `.env`; after a fresh clone there is no

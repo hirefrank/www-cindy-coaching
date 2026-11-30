@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
-import { assertSingleLineInjection, parseResolvedVars, parseTemplate } from './template'
+import {
+  assertSingleLineInjection,
+  formatDotenvValue,
+  parseResolvedVars,
+  parseTemplate,
+} from './template'
 
 const REF = 'op://scratch-dev/www-cindy-coaching'
 
@@ -98,5 +103,29 @@ describe('assertSingleLineInjection', () => {
       'SECOND_KEY=real',
     ].join('\n')
     expect(() => assertSingleLineInjection(tplText, injected, tpl)).toThrow(/4 lines, expected 3/)
+  })
+})
+
+describe('formatDotenvValue', () => {
+  test('leaves simple values unquoted', () => {
+    expect(formatDotenvValue('KEY', 'phc_abc123=def')).toBe('phc_abc123=def')
+    expect(formatDotenvValue('KEY', '')).toBe('')
+  })
+
+  test('single-quotes values with #, edge whitespace or a leading quote', () => {
+    expect(formatDotenvValue('KEY', 'abc#def')).toBe("'abc#def'")
+    expect(formatDotenvValue('KEY', ' padded ')).toBe("' padded '")
+    expect(formatDotenvValue('KEY', '"quoted"')).toBe('\'"quoted"\'')
+  })
+
+  test('falls back to double quotes, then backticks', () => {
+    expect(formatDotenvValue('KEY', "a'b#c")).toBe('"a\'b#c"')
+    expect(formatDotenvValue('KEY', 'a\'b"c#d')).toBe('`a\'b"c#d`')
+  })
+
+  test('rejects values it cannot represent', () => {
+    expect(() => formatDotenvValue('KEY', 'line1\nline2')).toThrow(/newline/)
+    expect(() => formatDotenvValue('KEY', 'a\'b"c`d#e')).toThrow(/cannot represent/)
+    expect(() => formatDotenvValue('KEY', '#trailing\\')).toThrow(/backslash/)
   })
 })

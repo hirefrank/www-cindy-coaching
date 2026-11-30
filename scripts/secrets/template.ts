@@ -146,3 +146,25 @@ export function assertSingleLineInjection(
     }
   }
 }
+
+/**
+ * Render a value for a `.dev.vars` line. Plain values stay unquoted; values with
+ * `#`, edge whitespace or a leading quote are quoted so dotenv reads them back
+ * unchanged. Values no quoting style can hold are rejected rather than mangled.
+ */
+export function formatDotenvValue(name: string, value: string): string {
+  if (value.includes('\n') || value.includes('\r')) {
+    throw new Error(`${name} contains a newline, which .dev.vars cannot represent`)
+  }
+  if (value === '') return ''
+  const safeUnquoted =
+    !value.includes('#') && value.trim() === value && !/^['"`]/.test(value)
+  if (safeUnquoted) return value
+  if (value.endsWith('\\')) {
+    throw new Error(`${name} ends with a backslash, which .dev.vars cannot represent when quoted`)
+  }
+  if (!value.includes("'")) return `'${value}'`
+  if (!value.includes('"') && !value.includes('\\n') && !value.includes('\\r')) return `"${value}"`
+  if (!value.includes('`')) return `\`${value}\``
+  throw new Error(`${name} mixes quote characters that .dev.vars cannot represent`)
+}
