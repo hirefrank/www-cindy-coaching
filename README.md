@@ -57,7 +57,7 @@ All commands are run from the root of the project:
 
 ## 🔐 Secrets
 
-Build-time Cosmic credentials live in 1Password (`scratch-dev/www-cindy-coaching`), not in a root `.env`. See [`docs/secrets.md`](./docs/secrets.md) for setup and rotation. Locally, run `op run --env-file=.dev.vars.tpl -- pnpm build` (and `op run --env-file=.dev.vars.tpl -- pnpm dev`); in headless sessions add `--no-masking`. CI/Cloudflare Pages must set `COSMIC_BUCKET_SLUG` and `COSMIC_READ_KEY` as build environment variables with the same values as the vault; `COSMIC_WRITE_KEY` stays in 1Password only, because nothing in the build reads it. Validate the committed `.dev.vars.tpl` with `pnpm run secrets:check`; it is not part of `pnpm run build` because Cloudflare Pages builds do not have Bun.
+Build-time Cosmic credentials live in 1Password (`scratch-dev/www-cindy-coaching`), not in a root `.env`. See [`docs/secrets.md`](./docs/secrets.md) for setup and rotation. Locally, run `op run --env-file=.dev.vars.tpl -- pnpm build` (and `op run --env-file=.dev.vars.tpl -- pnpm dev`); in headless sessions add `--no-masking`. CI/Cloudflare Pages must set `COSMIC_BUCKET_SLUG` and `COSMIC_READ_KEY` as build environment variables with the same values as the vault; `COSMIC_WRITE_KEY` stays in 1Password only, because nothing in the build reads it. Validate the committed `.dev.vars.tpl` with `node vendor/secrets-kit/cli.mjs check`; it is not part of `pnpm run build`, because Pages sets the same keys as build environment variables instead.
 
 ## 🔧 Setup Instructions
 

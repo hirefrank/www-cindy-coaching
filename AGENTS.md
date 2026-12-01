@@ -6,7 +6,7 @@ This document provides guidance for AI agents working on this codebase.
 
 Astro-based ADHD coaching website with a hybrid architecture. The main site is a static site deployed on Cloudflare Pages, with a separate Cloudflare Worker handling form submissions.
 
-Secrets: [`docs/secrets.md`](./docs/secrets.md) — `.dev.vars.tpl` holds 1Password `op://scratch-dev/www-cindy-coaching/*` refs for the Cosmic build keys. `pnpm run secrets:check` validates the template but is deliberately not part of `pnpm run build` (Cloudflare Pages builds have no Bun). Local builds must use `op run --env-file=.dev.vars.tpl -- pnpm build`. CI/Pages must set the same keys as build environment variables. There is no root `.env`.
+Secrets: [`docs/secrets.md`](./docs/secrets.md) — `.dev.vars.tpl` holds 1Password `op://scratch-dev/www-cindy-coaching/*` refs for the Cosmic build keys. `node vendor/secrets-kit/cli.mjs check` validates the template but is deliberately not part of `pnpm run build` (Pages sets the same keys as build environment variables instead). Local builds must use `op run --env-file=.dev.vars.tpl -- pnpm build`. CI/Pages must set the same keys as build environment variables. There is no root `.env`.
 
 ## Build Commands
 
@@ -147,7 +147,7 @@ src/
 - Do not create a root `.env`; values come from `scratch-dev/www-cindy-coaching` in 1Password via `.dev.vars.tpl`
 - Run local builds and dev with `op run --env-file=.dev.vars.tpl -- pnpm build` (or `pnpm dev`); in headless sessions add `--no-masking`
 - CI/Pages must set `COSMIC_BUCKET_SLUG` and `COSMIC_READ_KEY` as build environment variables with the same values as the vault; `COSMIC_WRITE_KEY` stays in 1Password only (nothing in the build reads it)
-- Never commit secret values; `pnpm run secrets:check` rejects plaintext in `.dev.vars.tpl`
+- Never commit secret values; `node vendor/secrets-kit/cli.mjs check` rejects plaintext in `.dev.vars.tpl`
 - Required: `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`
 
 ### Working with Git

@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, fchmodSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 
 /**
@@ -8,15 +9,33 @@ import { basename, dirname, join, relative } from 'node:path'
  * never readable under the old mode and an interrupted write leaves the previous file intact.
  * @param {string} path
  * @param {string} body
+ * @param {{ tempPath?: string }} [options] test-only: fixed temp path
  */
-export function writeSecretFile(path, body) {
-  const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
+export function writeSecretFile(path, body, options = {}) {
+  const tmp =
+    options.tempPath ??
+    join(dirname(path), `.${basename(path)}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`)
+  /** @type {number | undefined} */
+  let fd
+  let created = false
   try {
-    writeFileSync(tmp, body, { mode: 0o600, flag: 'wx' })
-    chmodSync(tmp, 0o600)
+    fd = openSync(tmp, 'wx', 0o600)
+    created = true
+    fchmodSync(fd, 0o600)
+    // writeFileSync on an fd writes the full body (writeSync can return a short write).
+    writeFileSync(fd, body)
+    closeSync(fd)
+    fd = undefined
     renameSync(tmp, path)
   } catch (error) {
-    rmSync(tmp, { force: true })
+    if (fd !== undefined) {
+      try {
+        closeSync(fd)
+      } catch {
+        /* ignore */
+      }
+    }
+    if (created) rmSync(tmp, { force: true })
     throw error
   }
 }

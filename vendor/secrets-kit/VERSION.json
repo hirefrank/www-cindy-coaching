@@ -1,8 +1,8 @@
 {
   "name": "@hirefrank/secrets-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "source": "https://origin.cursor.com/hirefrank/secrets-kit.git",
-  "commit": "598951c795b0482677b133f571fa934c4c1d811f",
+  "commit": "479470cf5e320119be7b79ab5d818a3f402f5f5e",
   "note": "Vendored copy. Do not edit: change hirefrank/secrets-kit, tag a version, then run its bin/vendor.mjs.",
   "files": {
     "README.md": "sha256-1c0d4179927cd5a9415ea5046c48bded815cd74fcb33b4b34b29bbbd9fdc54a1",
@@ -10,13 +10,13 @@
     "cli.mjs": "sha256-06e7839ac6d32fe8189bfadfdf548425d948a0c4a4e6bb212880dac9d7e79796",
     "config.mjs": "sha256-f8d1c1a60831174e4d5cd63a3876089e23827fd20626f7cfd30b6bcd83519700",
     "dev.mjs": "sha256-6a01ecf69a837a1c744d7bf6e904ad11bdb4918c6a313a70fea54f88cb34d3e2",
-    "files.mjs": "sha256-53e9e4092ee4da8c9ce78bf853d760c006307a73912adc8f43485968ce3306f2",
-    "local-bin.mjs": "sha256-6a3578a7804dbf7752905715a2073c728a1c7da084cc85001336b959f9160e0e",
+    "files.mjs": "sha256-1db8079ec80fc8a34242ffa898f1b2836216b4592bcaf1aaf5f98b27b9f39108",
+    "local-bin.mjs": "sha256-a82d4801fd784ad1c7b78944ca13b601f27029776b915f73d5318cbf10464bdb",
     "push.mjs": "sha256-006a490ecd65a7224c495cdad98f525a22dff146a43182bbb7b1c37ff78f187b",
-    "run.mjs": "sha256-9e1888968b926da267e5096f20cdfe8d98d584dcf252263ae78dc38e782a5dda",
+    "run.mjs": "sha256-aea9817ec45cb907b1104bfbe269d1d39bb77739a55ec626f82c6724ddca2722",
     "seed.mjs": "sha256-a97305fd3e3e4428d64126b33376fa8de2f0b34946ee67495d81c6ad29ece618",
     "template.mjs": "sha256-12d9c2b973743af627ac0fa08c74e4cf5266d4840110b7ed0c4fbdfce29eed96",
-    "vendor.mjs": "sha256-6ba67f01922312a10f6cc447d911d647a35b409e61eed1be10eeeee3228dd6a1",
-    "version.mjs": "sha256-a2dfaf9949a2dcd105e3ee44bd675bc2f09f8864948f07ada7cc620a5370a8b2"
+    "vendor.mjs": "sha256-8ac64b13703b529585837525e3e4463d01f0dd0fa0ad3717acfa9f46434eeef2",
+    "version.mjs": "sha256-8a831e251bb5fe65259d0ccd97161e78365028d0f8af59151aecd33dd0fd52c6"
   }
 }
