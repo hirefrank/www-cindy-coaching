@@ -10,12 +10,29 @@ export function hashFile(path) {
   return `sha256-${createHash('sha256').update(readFileSync(path)).digest('hex')}`
 }
 
-/** Every file in the kit directory except the stamp, sorted. The kit is flat: a subdirectory or symlink is an error. */
+/**
+ * Every regular file under the kit directory except the root stamp, as posix-style relative paths, sorted.
+ * Symlinks and other non-regular entries are errors; empty subdirectories are ignored.
+ */
 export function kitFiles(dir) {
-  const entries = readdirSync(dir, { withFileTypes: true }).filter((e) => e.name !== STAMP)
-  const odd = entries.filter((e) => !e.isFile()).map((e) => e.name)
-  if (odd.length) throw new Error(`${dir} must hold only plain files; found ${odd.join(', ')}`)
-  return entries.map((e) => e.name).sort()
+  /** @param {string} current @param {string} prefix */
+  function walk(current, prefix) {
+    const out = []
+    for (const e of readdirSync(current, { withFileTypes: true })) {
+      if (!prefix && e.name === STAMP) continue
+      const rel = prefix ? `${prefix}/${e.name}` : e.name
+      const full = join(current, e.name)
+      if (e.isSymbolicLink()) throw new Error(`${rel} is a symlink; vendor kit must not contain symlinks`)
+      if (e.isDirectory()) {
+        out.push(...walk(full, rel))
+        continue
+      }
+      if (!e.isFile()) throw new Error(`${rel} is not a regular file`)
+      out.push(rel)
+    }
+    return out
+  }
+  return walk(dir, '').sort()
 }
 
 /**
@@ -42,7 +59,7 @@ export function verifyVendor(dir, { expectVersion = VERSION } = {}) {
   try {
     actual = kitFiles(dir)
   } catch (error) {
-    problems.push(error.message)
+    problems.push(/** @type {Error} */ (error).message)
   }
   for (const name of actual) if (!expected.includes(name)) problems.push(`unexpected file ${name}`)
   for (const name of expected) {

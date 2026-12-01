@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 /**
@@ -9,7 +9,10 @@ import { dirname, join, resolve } from 'node:path'
  * @returns {string | null}
  */
 export function findLocalBin(name, from) {
-  let dir = resolve(from)
+  const start = resolve(from)
+  if (!existsSync(start)) throw new Error(`working directory ${start} does not exist`)
+  if (!statSync(start).isDirectory()) throw new Error(`working directory ${start} is not a directory`)
+  let dir = start
   for (;;) {
     const candidate = join(dir, 'node_modules', '.bin', name)
     if (existsSync(candidate)) return candidate
