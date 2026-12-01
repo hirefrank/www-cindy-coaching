@@ -80,8 +80,8 @@ arguments. Run it on your laptop.
 
 `node vendor/secrets-kit/cli.mjs check` validates the committed template without 1Password.
 Run it locally before committing so a plaintext value does not land in
-`.dev.vars.tpl`. It is deliberately not part of `pnpm run build`: Cloudflare
-Pages builds do not have Bun, and adding it there broke the hosted build.
+`.dev.vars.tpl`. It is deliberately not part of `pnpm run build`; Pages sets the
+same keys as build environment variables instead.
 The helpers are the vendored secrets-kit in `vendor/secrets-kit/` (plain
 JavaScript that runs under Node or Bun; repo settings in `secrets.config.mjs`).
 Its tests live in [hirefrank/secrets-kit](https://origin.cursor.com/hirefrank/secrets-kit); `npm test` runs the committed-template test and `secrets:check`,
