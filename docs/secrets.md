@@ -73,9 +73,10 @@ shared host.
 Run it locally before committing so a plaintext value does not land in
 `.dev.vars.tpl`. It is deliberately not part of `pnpm run build`: Cloudflare
 Pages builds do not have Bun, and adding it there broke the hosted build.
-`bun test ./scripts/secrets` covers the parser and the committed template. The
-helpers use Bun-only globals, so `tsconfig.json` excludes `scripts/` from
-Astro's typecheck; the Bun tests are their coverage.
+The helpers are the vendored secrets-kit in `vendor/secrets-kit/` (plain
+JavaScript that runs under Node or Bun; repo settings in `secrets.config.mjs`).
+Its tests live in [hirefrank/secrets-kit](https://origin.cursor.com/hirefrank/secrets-kit); `bun run test` runs `secrets:check`,
+which also verifies the vendored copy against its `VERSION.json` stamp.
 
 ## Daily use
 
@@ -127,7 +128,7 @@ deployments are unblocked even when the variables are absent.
 ## Guardrails
 
 - `.dev.vars.tpl` must contain only `op://` references. `secrets:check` fails on
-  a plain value. It runs on demand and in `bun test ./scripts/secrets`, not as
-  part of `pnpm run build`.
+  a plain value. It runs on demand and in `bun run test`, not as part of
+  `pnpm run build`.
 - `.env` and `.dev.vars` are gitignored. Never commit either.
 - No secret value is printed by the seed, sync, check, push, or test helpers.
