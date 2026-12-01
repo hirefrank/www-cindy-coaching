@@ -146,9 +146,9 @@ src/
 
 - Do not create a root `.env`; values come from `scratch-dev/www-cindy-coaching` in 1Password via `.dev.vars.tpl`
 - Run local builds and dev with `op run --env-file=.dev.vars.tpl -- pnpm build` (or `pnpm dev`); in headless sessions add `--no-masking`
-- CI/Pages must set `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, and `COSMIC_WRITE_KEY` as build environment variables with the same values as the vault
+- CI/Pages must set `COSMIC_BUCKET_SLUG` and `COSMIC_READ_KEY` as build environment variables with the same values as the vault; `COSMIC_WRITE_KEY` stays in 1Password only (nothing in the build reads it)
 - Never commit secret values; `pnpm run secrets:check` rejects plaintext in `.dev.vars.tpl`
-- Required: `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, `COSMIC_WRITE_KEY`
+- Required: `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`
 
 ### Working with Git
 

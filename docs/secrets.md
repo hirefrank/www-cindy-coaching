@@ -41,9 +41,9 @@ decide where each key goes. The item was seeded from the former root `.env` and
 holds `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, and `COSMIC_WRITE_KEY` (Cosmic
 CMS dashboard).
 
-`COSMIC_WRITE_KEY` is only used by build tooling that writes to the bucket;
-rotating it at Cosmic means updating the field in 1Password and setting the new
-value in CI (see below).
+`COSMIC_WRITE_KEY` is not read by the site or the build. It stays in 1Password
+for manual Cosmic tooling only, so it is not set in Cloudflare Pages; rotating it
+at Cosmic means updating the field in 1Password.
 
 ### Rotation costs
 
@@ -94,9 +94,10 @@ In a headless session (cloud agent, SSH) that prompt times out; add
 ## CI / hosted builds
 
 Cloudflare Pages (or any CI runner) does **not** have 1Password. Set
-`COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, and `COSMIC_WRITE_KEY` as the project's
-build environment variables / CI secrets with the same values as the
-1Password item.
+`COSMIC_BUCKET_SLUG` and `COSMIC_READ_KEY` as the project's build environment
+variables / CI secrets with the same values as the 1Password item. Do not add
+`COSMIC_WRITE_KEY`: nothing in the build reads it, and Preview builds run branch
+code.
 
 Cloudflare Pages keeps **Production** and **Preview** variables separate. Set the
 keys in both environments, otherwise PR preview deployments build without CMS
