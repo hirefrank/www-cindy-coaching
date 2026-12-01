@@ -6,7 +6,7 @@ This document provides guidance for AI agents working on this codebase.
 
 Astro-based ADHD coaching website with a hybrid architecture. The main site is a static site deployed on Cloudflare Pages, with a separate Cloudflare Worker handling form submissions.
 
-Secrets: [`docs/secrets.md`](./docs/secrets.md) — `.dev.vars.tpl` holds 1Password `op://scratch-dev/www-cindy-coaching/*` refs for the Cosmic build keys; `pnpm run secrets:check` runs inside `pnpm run build`, and local builds must use `op run --env-file=.dev.vars.tpl -- pnpm build`. CI/Pages must set the same keys as build environment variables. There is no root `.env`.
+Secrets: [`docs/secrets.md`](./docs/secrets.md) — `.dev.vars.tpl` holds 1Password `op://scratch-dev/www-cindy-coaching/*` refs for the Cosmic build keys. `pnpm run secrets:check` validates the template but is deliberately not part of `pnpm run build` (Cloudflare Pages builds have no Bun). Local builds must use `op run --env-file=.dev.vars.tpl -- pnpm build`. CI/Pages must set the same keys as build environment variables. There is no root `.env`.
 
 ## Build Commands
 

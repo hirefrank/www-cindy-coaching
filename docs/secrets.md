@@ -96,8 +96,13 @@ In a headless session (cloud agent, SSH) that prompt times out; add
 Cloudflare Pages (or any CI runner) does **not** have 1Password. Set
 `COSMIC_BUCKET_SLUG`, `COSMIC_READ_KEY`, and `COSMIC_WRITE_KEY` as the project's
 build environment variables / CI secrets with the same values as the
-1Password item. The build script only validates that `.dev.vars.tpl` contains
-`op://` references; it does not need `op` in CI.
+1Password item.
+
+Cloudflare Pages keeps **Production** and **Preview** variables separate. Set the
+keys in both environments, otherwise PR preview deployments build without CMS
+content. A missing key no longer fails the build: `src/lib/cosmic.ts` logs a
+warning and every fetch helper falls back to its default content, so preview
+deployments are unblocked even when the variables are absent.
 
 ## Promoting a key to a Worker secret
 
@@ -121,6 +126,7 @@ build environment variables / CI secrets with the same values as the
 ## Guardrails
 
 - `.dev.vars.tpl` must contain only `op://` references. `secrets:check` fails on
-  a plain value, and it is wired into `pnpm run build`.
+  a plain value. It runs on demand and in `bun test ./scripts/secrets`, not as
+  part of `pnpm run build`.
 - `.env` and `.dev.vars` are gitignored. Never commit either.
 - No secret value is printed by the seed, sync, check, push, or test helpers.
