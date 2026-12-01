@@ -1,21 +1,29 @@
 import { createBucketClient } from '@cosmicjs/sdk';
 
-if (!import.meta.env.COSMIC_BUCKET_SLUG) {
-  throw new Error('COSMIC_BUCKET_SLUG environment variable is not set');
+const bucketSlug = import.meta.env.COSMIC_BUCKET_SLUG;
+const readKey = import.meta.env.COSMIC_READ_KEY;
+
+// The real site needs these keys, but PR preview deployments may not have them
+// configured. Build without CMS content instead of failing the whole build;
+// every fetch helper below falls back to `null` when the client is missing.
+export const isCosmicConfigured = Boolean(bucketSlug && readKey);
+
+if (!isCosmicConfigured) {
+  console.warn(
+    'Cosmic credentials are not set (COSMIC_BUCKET_SLUG / COSMIC_READ_KEY); building without CMS content.'
+  );
 }
 
-if (!import.meta.env.COSMIC_READ_KEY) {
-  throw new Error('COSMIC_READ_KEY environment variable is not set');
-}
-
-export const cosmic = createBucketClient({
-  bucketSlug: import.meta.env.COSMIC_BUCKET_SLUG,
-  readKey: import.meta.env.COSMIC_READ_KEY
-});
+export const cosmic =
+  bucketSlug && readKey
+    ? createBucketClient({ bucketSlug, readKey })
+    : null;
 
 // Helper function to get homepage content
 export async function getHomepageContent() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "homepage",
       slug: "homepage"
@@ -32,6 +40,8 @@ export async function getHomepageContent() {
 // Helper function to get footer content
 export async function getFooterContent() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "footer",
       slug: "footer"
@@ -48,6 +58,8 @@ export async function getFooterContent() {
 // Helper function to get global settings
 export async function getGlobalSettings() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "global-settings",
       slug: "global-settings"
@@ -64,6 +76,8 @@ export async function getGlobalSettings() {
 // Helper function to get contact page content
 export async function getContactContent() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "contact",
       slug: "contact"
@@ -80,6 +94,8 @@ export async function getContactContent() {
 // Helper function to get about page content
 export async function getAboutContent() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "about",
       slug: "about"
@@ -96,6 +112,8 @@ export async function getAboutContent() {
 // Helper function to get services page content
 export async function getServicesContent() {
   try {
+    if (!cosmic) return null;
+
     const response = await cosmic.objects.findOne({
       type: "services",
       slug: "services"
@@ -112,6 +130,8 @@ export async function getServicesContent() {
 // Helper function to get testimonials (published only)
 export async function getTestimonials() {
   try {
+    if (!cosmic) return [];
+
     const response = await cosmic.objects.find({
       type: "testimonials",
       status: "published"
