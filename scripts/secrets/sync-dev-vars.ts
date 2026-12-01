@@ -14,6 +14,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   assertSingleLineInjection,
+  type DotenvReader,
   formatDotenvValue,
   parseResolvedVars,
   parseTemplate,
@@ -23,7 +24,8 @@ import {
 const root = join(import.meta.dir, '..', '..')
 const tplPath = join(root, '.dev.vars.tpl')
 
-const TARGET_FILES: { target: Exclude<SecretTarget, 'operator'>; path: string }[] = [
+// `reader` says how the file is read back (see DotenvReader); `.dev.vars` is literal, which is the default.
+const TARGET_FILES: { target: Exclude<SecretTarget, 'operator'>; path: string; reader?: DotenvReader }[] = [
   { target: 'worker', path: join(root, '.dev.vars') },
 ]
 
@@ -102,12 +104,12 @@ if (blank.length > 0 && !args.has('--allow-empty')) {
   process.exit(1)
 }
 
-for (const { target, path } of TARGET_FILES) {
+for (const { target, path, reader } of TARGET_FILES) {
   const names = tpl.byTarget[target]
   if (names.length === 0) continue
   let lines: string[]
   try {
-    lines = names.map((name) => `${name}=${formatDotenvValue(name, values.get(name) ?? '')}`)
+    lines = names.map((name) => `${name}=${formatDotenvValue(name, values.get(name) ?? '', reader)}`)
   } catch (error) {
     console.error(`secrets: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)

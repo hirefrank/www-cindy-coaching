@@ -123,6 +123,18 @@ describe('formatDotenvValue', () => {
     expect(formatDotenvValue('KEY', 'a\'b"c#d')).toBe('`a\'b"c#d`')
   })
 
+  test('keeps $ and backslashes as plain text for literal readers (.dev.vars)', () => {
+    expect(formatDotenvValue('KEY', 'pa$$word\\x')).toBe('pa$$word\\x')
+    expect(formatDotenvValue('KEY', 'a$HOME#b')).toBe("'a$HOME#b'")
+  })
+
+  test('escapes $ for expanding readers (Bun, dotenv-expand)', () => {
+    expect(formatDotenvValue('KEY', 'pa$$word', 'expand')).toBe('pa\\$\\$word')
+    expect(formatDotenvValue('KEY', 'a$HOME#b', 'expand')).toBe("'a\\$HOME#b'")
+    expect(formatDotenvValue('KEY', 'c:\\dir', 'expand')).toBe('c:\\dir')
+    expect(() => formatDotenvValue('KEY', 'a\\$b', 'expand')).toThrow(/expanding/)
+  })
+
   test('rejects values it cannot represent', () => {
     expect(() => formatDotenvValue('KEY', 'line1\nline2')).toThrow(/newline/)
     expect(() => formatDotenvValue('KEY', 'a\'b"c`d#e')).toThrow(/cannot represent/)

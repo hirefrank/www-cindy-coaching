@@ -148,15 +148,29 @@ export function assertSingleLineInjection(
 }
 
 /**
+ * How the generated file is read back:
+ * - `literal`: wrangler `.dev.vars` (dotenv.parse, no expansion), so `$` and backslashes are plain text.
+ * - `expand`: `.env` files read by Bun or by wrangler's dotenv-expand, where `$VAR` expands even inside
+ *   single quotes and `\$` is a literal `$`.
+ */
+export type DotenvReader = 'literal' | 'expand'
+
+/**
  * Render a value for a `.dev.vars` line. Plain values stay unquoted; values with
  * `#`, edge whitespace or a leading quote are quoted so dotenv reads them back
  * unchanged. Values no quoting style can hold are rejected rather than mangled.
  */
-export function formatDotenvValue(name: string, value: string): string {
+export function formatDotenvValue(name: string, value: string, reader: DotenvReader = 'literal'): string {
   if (value.includes('\n') || value.includes('\r')) {
     throw new Error(`${name} contains a newline, which .dev.vars cannot represent`)
   }
   if (value === '') return ''
+  if (reader === 'expand') {
+    if (value.includes('\\$')) {
+      throw new Error(`${name} contains "\\$", which an expanding .env reader cannot represent unambiguously`)
+    }
+    value = value.replaceAll('$', '\\$')
+  }
   const safeUnquoted =
     !value.includes('#') && value.trim() === value && !/^['"`]/.test(value)
   if (safeUnquoted) return value
