@@ -98,8 +98,12 @@ op run --env-file=.dev.vars.tpl -- pnpm dev
 ```
 
 `op run` asks 1Password to authorize value masking, which needs the desktop app.
-In a headless session (cloud agent, SSH) that prompt times out; add
-`--no-masking` there. The scripts never print secret values.
+In a headless session (cloud agent, SSH) that prompt times out. Do not pass
+`--no-masking` to work around it: that turns off 1Password redaction for the
+whole `pnpm build` / `pnpm dev` tree. Use `pnpm run secrets:dev` (or
+`node vendor/secrets-kit/cli.mjs dev`) to write gitignored local env files,
+then run `pnpm build` or `pnpm dev` without `op run`. The scripts never print
+secret values.
 
 ## CI / hosted builds
 
