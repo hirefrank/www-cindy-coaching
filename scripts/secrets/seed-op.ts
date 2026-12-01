@@ -11,20 +11,23 @@
  * reported, not seeded as an empty string. Values are passed as `[password]`
  * fields. Fields already filled in 1Password are left alone unless `--overwrite`
  * is passed. Key names are printed; values never are.
+ *
+ * `--from` files are read like wrangler's `.dev.vars` (dotenv, no expansion). Use
+ * `--from-expand` for a `.env` read by Bun or dotenv-expand, so `\$` is read back as `$`.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parseTemplate } from './template'
+import { type DotenvReader, parseTemplate, parseVarsFile } from './template'
 
 const root = join(import.meta.dir, '..', '..')
 const ITEM = 'www-cindy-coaching'
 const VAULT = 'scratch-dev'
 
 const argv = process.argv.slice(2)
-const usage = 'usage: bun run secrets:seed [--dry-run] [--overwrite] [--from <file>]'
+const usage = 'usage: bun run secrets:seed [--dry-run] [--overwrite] [--from <file>] [--from-expand <file>]'
 let dryRun = false
 let overwrite = false
-const sources: string[] = []
+const sources: { path: string; reader: DotenvReader }[] = []
 for (let i = 0; i < argv.length; i += 1) {
   const arg = argv[i]
   if (arg === '--dry-run') {
@@ -35,14 +38,14 @@ for (let i = 0; i < argv.length; i += 1) {
     overwrite = true
     continue
   }
-  if (arg === '--from') {
+  if (arg === '--from' || arg === '--from-expand') {
     const next = argv[i + 1]
     if (!next || next.startsWith('-')) {
-      console.error('--from needs a file path')
+      console.error(`${arg} needs a file path`)
       console.error(usage)
       process.exit(1)
     }
-    sources.push(next)
+    sources.push({ path: next, reader: arg === '--from-expand' ? 'expand' : 'literal' })
     i += 1
     continue
   }
@@ -56,7 +59,7 @@ for (let i = 0; i < argv.length; i += 1) {
   process.exit(1)
 }
 if (sources.length === 0) {
-  sources.push(join(root, '.env'))
+  sources.push({ path: join(root, '.env'), reader: 'literal' })
 }
 
 const tpl = parseTemplate(readFileSync(join(root, '.dev.vars.tpl'), 'utf8'))
@@ -66,13 +69,17 @@ const collected = new Map<string, string>()
 const conflicts: string[] = []
 const empty = new Set<string>()
 const opRefs = new Set<string>()
-for (const source of sources) {
+for (const { path: source, reader } of sources) {
   const path = resolve(source)
   if (!existsSync(path)) {
     console.error(`secrets: skipping missing ${source}`)
     continue
   }
-  for (const [name, value] of parseVarsFile(readFileSync(path, 'utf8'))) {
+  const parsed = parseVarsFile(readFileSync(path, 'utf8'), reader)
+  if (parsed.unresolved.length > 0) {
+    console.log(`secrets: ${source}: $ references the reader would expand, skipped: ${parsed.unresolved.join(', ')}`)
+  }
+  for (const [name, value] of parsed.values) {
     if (value.trim() === '') {
       empty.add(name)
       continue
@@ -182,24 +189,3 @@ if (result.exitCode !== 0) {
 }
 console.log(`secrets: ${existing ? 'updated' : 'created'} ${VAULT}/${ITEM}`)
 console.log('secrets: commit .dev.vars.tpl if the key list changed')
-
-function parseVarsFile(text: string): Map<string, string> {
-  const values = new Map<string, string>()
-  for (const raw of text.split('\n')) {
-    const trimmed = raw.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) continue
-    const at = raw.indexOf('=')
-    if (at <= 0) continue
-    const name = raw.slice(0, at).trim()
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) continue
-    values.set(name, unquote(raw.slice(at + 1).trim()))
-  }
-  return values
-}
-
-function unquote(value: string): string {
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1)
-  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1)
-  if (value.length >= 2 && value.startsWith('`') && value.endsWith('`')) return value.slice(1, -1)
-  return value
-}

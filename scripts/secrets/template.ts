@@ -182,3 +182,47 @@ export function formatDotenvValue(name: string, value: string, reader: DotenvRea
   if (!value.includes('`')) return `\`${value}\``
   throw new Error(`${name} mixes quote characters that .dev.vars cannot represent`)
 }
+
+// dotenv 16's line grammar (lib/main.js `LINE`): optional `export`, then an unquoted value that ends at
+// the first `#`, or a single-, double- or backtick-quoted value followed by an optional ` # comment`.
+const DOTENV_LINE =
+  /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/gm
+
+// An unescaped `$` before a name character or `{`, which Bun and dotenv-expand replace with another
+// variable's value (`a$$b` reads as `a$` plus `$b`; `$9` and `${}` expand too). A `$` before anything else stays.
+const EXPANDABLE_REF = /(?<!\\)\$[A-Za-z0-9_{]/
+
+/**
+ * Read a `.dev.vars` / `.env` file back the way `reader` does; the inverse of formatDotenvValue.
+ * Parsing follows dotenv: inline `#` comments are stripped from unquoted values, a `# comment` after a
+ * closing quote is ignored, and `\n` / `\r` inside double quotes become newlines. For `expand`,
+ * `\$` becomes `$`. A value with an unescaped `$NAME`, `$1` or `${...}` would be replaced by the reader,
+ * so its key is listed in `unresolved` instead of being returned as text.
+ */
+export function parseVarsFile(
+  text: string,
+  reader: DotenvReader = 'literal',
+): { values: Map<string, string>; unresolved: string[] } {
+  const values = new Map<string, string>()
+  const unresolved = new Set<string>()
+  const lines = text.replace(/\r\n?/g, '\n')
+  for (const match of lines.matchAll(DOTENV_LINE)) {
+    const name = match[1]
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) continue
+    let value = (match[2] ?? '').trim()
+    const quote = value[0]
+    value = value.replace(/^(['"`])([\s\S]*)\1$/, '$2')
+    if (quote === '"') value = value.replace(/\\n/g, '\n').replace(/\\r/g, '\r')
+    if (reader === 'expand') {
+      if (EXPANDABLE_REF.test(value)) {
+        unresolved.add(name)
+        values.delete(name)
+        continue
+      }
+      value = value.replaceAll('\\$', '$')
+    }
+    unresolved.delete(name)
+    values.set(name, value)
+  }
+  return { values, unresolved: [...unresolved].sort() }
+}

@@ -6,6 +6,7 @@ import {
   formatDotenvValue,
   parseResolvedVars,
   parseTemplate,
+  parseVarsFile,
 } from './template'
 
 const REF = 'op://scratch-dev/www-cindy-coaching'
@@ -139,5 +140,87 @@ describe('formatDotenvValue', () => {
     expect(() => formatDotenvValue('KEY', 'line1\nline2')).toThrow(/newline/)
     expect(() => formatDotenvValue('KEY', 'a\'b"c`d#e')).toThrow(/cannot represent/)
     expect(() => formatDotenvValue('KEY', '#trailing\\')).toThrow(/backslash/)
+  })
+})
+
+describe('parseVarsFile', () => {
+  const ROUND_TRIP = [
+    'plain',
+    'phc_abc123=def',
+    'abc#def',
+    ' padded ',
+    '"quoted"',
+    "a'b#c",
+    'a\'b"c#d',
+    'pa$$word',
+    'a$HOME#b',
+    'c:\\dir\\new',
+    "x'y#\\\\z",
+    ' sp$ ',
+    '`q$`#',
+    'line\\nliteral',
+  ]
+
+  for (const reader of ['literal', 'expand'] as const) {
+    test(`reads back what formatDotenvValue writes (${reader})`, () => {
+      for (const value of ROUND_TRIP) {
+        const line = `KEY=${formatDotenvValue('KEY', value, reader)}\n`
+        expect({ value, got: parseVarsFile(line, reader).values.get('KEY') }).toEqual({ value, got: value })
+      }
+    })
+  }
+
+  test('strips inline comments the way dotenv does', () => {
+    const { values } = parseVarsFile(
+      [
+        '# full-line comment',
+        'A=abc#def',
+        'B=abc # note',
+        "C='q#x' # note",
+        'D="d#x"#note',
+        'E=`e # x` # note',
+        'F=  spaced  ',
+        'export G=g',
+        'H=',
+        'not a line',
+      ].join('\n'),
+    )
+    expect(Object.fromEntries(values)).toEqual({
+      A: 'abc',
+      B: 'abc',
+      C: 'q#x',
+      D: 'd#x',
+      E: 'e # x',
+      F: 'spaced',
+      G: 'g',
+      H: '',
+    })
+  })
+
+  test('turns \\n inside double quotes into a newline and handles CRLF', () => {
+    const { values } = parseVarsFile('A="one\\ntwo"\r\nB=\'one\\ntwo\'\r\n')
+    expect(values.get('A')).toBe('one\ntwo')
+    expect(values.get('B')).toBe('one\\ntwo')
+  })
+
+  test('keeps $ and backslashes as text for literal readers', () => {
+    expect(parseVarsFile('A=x\\$y$HOME').values.get('A')).toBe('x\\$y$HOME')
+  })
+
+  test('undoes \\$ for expanding readers and flags values the reader would expand', () => {
+    const { values, unresolved } = parseVarsFile(
+      ['A=pa\\$\\$word', "B='a\\$HOME#b'", 'C=$HOME/x', 'D="${HOME}"', 'E=cost $5', 'F=a$$b', 'G=a$ b-$-'].join('\n'),
+      'expand',
+    )
+    expect(values.get('A')).toBe('pa$$word')
+    expect(values.get('B')).toBe('a$HOME#b')
+    expect(values.get('G')).toBe('a$ b-$-')
+    expect(values.has('C')).toBe(false)
+    expect(unresolved).toEqual(['C', 'D', 'E', 'F'])
+  })
+
+  test('the last assignment wins, as in dotenv', () => {
+    expect(parseVarsFile('A=1\nA=2').values.get('A')).toBe('2')
+    expect(parseVarsFile('A=$X\nA=ok', 'expand')).toEqual({ values: new Map([['A', 'ok']]), unresolved: [] })
   })
 })
