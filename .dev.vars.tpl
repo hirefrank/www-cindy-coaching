@@ -9,11 +9,15 @@
 # Build-time secrets (browser/Node env, injected by `op run`):
 #   op run --env-file=.dev.vars.tpl -- pnpm build
 #
-# `# @target` sets where each key goes. Targets: operator, worker.
+# `# @target` sets where each key goes. Targets: operator, contact-form.
 # `operator` is shell env only (never written into a .dev.vars file).
-# `worker` would be written to .dev.vars for `wrangler dev`; no key uses it yet.
+# `contact-form` would be written to workers/contact-form/.dev.vars for
+# `wrangler dev`; no key uses it yet.
+#
+# COSMIC_WRITE_KEY stays in the 1Password item but is deliberately not listed
+# here: nothing in the site or build reads it, so `op run` should not inject a
+# write-capable CMS key into every build. Read it on demand (docs/secrets.md).
 
 # @target operator
 COSMIC_BUCKET_SLUG=op://scratch-dev/www-cindy-coaching/COSMIC_BUCKET_SLUG
 COSMIC_READ_KEY=op://scratch-dev/www-cindy-coaching/COSMIC_READ_KEY
-COSMIC_WRITE_KEY=op://scratch-dev/www-cindy-coaching/COSMIC_WRITE_KEY
