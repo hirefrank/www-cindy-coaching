@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseTemplate, type SecretTarget } from './template'
+import { findLocalBin } from './local-bin'
 
 const root = join(import.meta.dir, '..', '..')
 
@@ -73,6 +74,13 @@ if (!key.targets.includes(worker.target)) {
 }
 
 console.log(`secrets: ${worker.name} <- ${name} (${key.ref})`)
+const wrangler = findLocalBin('wrangler', worker.cwd)
+if (!wrangler) {
+  console.error(
+    `secrets: no installed wrangler under ${worker.cwd}. Run the package install first; refusing to download one.`,
+  )
+  process.exit(1)
+}
 if (dryRun) process.exit(0)
 
 const read = Bun.spawnSync(['op', 'read', key.ref], { stdout: 'pipe', stderr: 'pipe' })
@@ -86,7 +94,7 @@ if (value.trim() === '') {
   process.exit(1)
 }
 
-const put = Bun.spawnSync(['pnpm', 'exec', 'wrangler', 'secret', 'put', name, ...worker.args], {
+const put = Bun.spawnSync([wrangler, 'secret', 'put', name, ...worker.args], {
   cwd: worker.cwd,
   stdin: new TextEncoder().encode(value),
   stdout: 'pipe',
