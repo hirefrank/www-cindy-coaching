@@ -3,12 +3,12 @@ export default {
   name: 'www-cindy-coaching',
   targets: {
     // Today every key is a build-time `operator` key (`op run --env-file=.dev.vars.tpl -- pnpm build`), so no
-    // .dev.vars is written until a worker-targeted key exists.
-    worker: { file: '.dev.vars' },
+    // .dev.vars is written until a contact-form key exists. The site itself is a Cloudflare Pages project with
+    // no Worker runtime, so it has no target and no `secrets:push` entry.
+    'contact-form': { file: 'workers/contact-form/.dev.vars' },
   },
   seedFrom: [{ file: '.env' }],
   workers: {
-    website: { target: 'worker', name: 'mindful-balance-website' },
-    'contact-form': { target: 'worker', name: 'mindful-balance-contact-form', cwd: 'workers/contact-form' },
+    'contact-form': { target: 'contact-form', name: 'mindful-balance-contact-form', cwd: 'workers/contact-form' },
   },
 }
