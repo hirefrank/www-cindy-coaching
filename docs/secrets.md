@@ -84,7 +84,7 @@ Run it locally before committing so a plaintext value does not land in
 Pages builds do not have Bun, and adding it there broke the hosted build.
 The helpers are the vendored secrets-kit in `vendor/secrets-kit/` (plain
 JavaScript that runs under Node or Bun; repo settings in `secrets.config.mjs`).
-Its tests live in [hirefrank/secrets-kit](https://origin.cursor.com/hirefrank/secrets-kit); `bun run test` runs `secrets:check`,
+Its tests live in [hirefrank/secrets-kit](https://origin.cursor.com/hirefrank/secrets-kit); `npm test` runs the committed-template test and `secrets:check`,
 which also verifies the vendored copy against its `VERSION.json` stamp.
 
 ## Daily use
@@ -139,7 +139,7 @@ deployments are unblocked even when the variables are absent.
 ## Guardrails
 
 - `.dev.vars.tpl` must contain only `op://` references. `secrets:check` fails on
-  a plain value. It runs on demand and in `bun run test`, not as part of
+  a plain value. It runs on demand and in `npm test`, not as part of
   `pnpm run build`.
 - `.env` and `.dev.vars` are gitignored. Never commit either.
 - No secret value is printed by the seed, sync, check, push, or test helpers.
